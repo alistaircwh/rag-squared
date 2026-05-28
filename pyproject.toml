@@ -1,0 +1,73 @@
+[project]
+name = "research-rag"
+version = "0.1.0"
+description = "Agentic research-synthesis over RAG papers with citation faithfulness and calibrated uncertainty"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # LLM + embeddings
+    "anthropic>=0.40.0",
+    "voyageai>=0.3.0",
+    # Retrieval
+    "faiss-cpu>=1.8.0",
+    "rank-bm25>=0.2.2",
+    "numpy>=1.26.0",
+    # Corpus
+    "arxiv>=2.1.0",
+    "pymupdf>=1.24.0",
+    "httpx>=0.27.0",
+    "tenacity>=9.0.0",
+    "lxml>=5.0",
+    "bibtexparser>=2.0.0b8",
+    # Validation + config
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.4.0",
+    # CLI + logging
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    # Eval
+    "scikit-learn>=1.5.0",
+    "matplotlib>=3.9.0",
+    "pandas>=2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+    "ipykernel>=6.29.0",
+]
+
+[project.scripts]
+research-rag = "research_rag.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/research_rag"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501"]  # line length handled by formatter
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q --strict-markers"
+markers = [
+    "slow: marks tests that hit external APIs or read large files",
+    "integration: marks tests that require the corpus or index",
+]

@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# uv / virtualenv
+.venv/
+.python-version
+uv.lock
+
+# Env / secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Editors
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Project data (large, regenerable)
+data/raw/
+data/processed/
+data/index/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/index/.gitkeep
+
+# Eval runs
+eval/results/
+!eval/results/.gitkeep
+
+# Logs
+*.log
+logs/
