@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title>Example Paper</title></titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <div>
+        <head n="1">Introduction</head>
+        <p>Retrieval augmented generation has been studied widely <ref type="bibr" target="#b0">[1]</ref>. Earlier work <ref type="bibr" target="#b1">[2]</ref> showed strong baselines.</p>
+        <p>Formally we minimize <formula>L = -\log p(y|x)</formula> over the corpus.</p>
+      </div>
+      <div>
+        <head n="2">Method</head>
+        <p>We extend the framework of <ref type="bibr" target="#b1">[2]</ref>.</p>
+        <head n="2.1">Encoder</head>
+        <p>We use a transformer encoder.</p>
+        <figure>
+          <head>Figure 1</head>
+          <figDesc>Architecture diagram.</figDesc>
+        </figure>
+      </div>
+      <div>
+        <head>Acknowledgments</head>
+        <p>We thank our colleagues.</p>
+      </div>
+      <div>
+        <head>References</head>
+        <p>See bibliography.</p>
+      </div>
+    </body>
+    <back>
+      <div type="references">
+        <listBibl>
+          <biblStruct xml:id="b0">
+            <analytic>
+              <title level="a">Dense passage retrieval</title>
+              <author><persName><forename>Vladimir</forename><surname>Karpukhin</surname></persName></author>
+              <author><persName><forename>Barlas</forename><surname>Oguz</surname></persName></author>
+            </analytic>
+            <monogr>
+              <title level="m">EMNLP</title>
+              <imprint><date when="2020">2020</date></imprint>
+            </monogr>
+            <idno type="DOI">10.18653/v1/2020.emnlp-main.550</idno>
+          </biblStruct>
+          <biblStruct xml:id="b1">
+            <analytic>
+              <title level="a">Retrieval Augmented Generation</title>
+              <author><persName><forename>Patrick</forename><surname>Lewis</surname></persName></author>
+            </analytic>
+            <monogr>
+              <title level="m">NeurIPS</title>
+              <imprint><date when="2020">2020</date></imprint>
+            </monogr>
+            <idno type="arXiv">2005.11401</idno>
+          </biblStruct>
+        </listBibl>
+      </div>
+    </back>
+  </text>
+</TEI>

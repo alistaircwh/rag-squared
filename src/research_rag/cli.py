@@ -20,13 +20,13 @@ console = Console()
 @app.command("fetch-corpus")
 def fetch_corpus() -> None:
     """Download arXiv metadata + PDFs into data/raw/."""
-    raise NotImplementedError("Wire up corpus.arxiv_fetcher.fetch_all()")
+    raise NotImplementedError("Wire up corpus.source_downloader.download_sources()")
 
 
 @app.command("parse-pdfs")
 def parse_pdfs() -> None:
     """Parse downloaded PDFs into normalized text under data/processed/."""
-    raise NotImplementedError("Wire up corpus.pdf_parser.parse_all()")
+    raise NotImplementedError("Wire up corpus.parse_router.parse_all()")
 
 
 @app.command("build-index")

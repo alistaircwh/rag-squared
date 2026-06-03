@@ -1,0 +1,5 @@
+{"id": "q001", "question": "How does query rewriting affect retrieval recall in RAG systems, and under what conditions does it hurt performance?", "expected_papers": [], "expected_claims": [], "tags": ["retrieval", "query-rewriting"]}
+{"id": "q002", "question": "What evidence exists that hybrid retrieval (dense + sparse) outperforms dense-only retrieval, and on which task types?", "expected_papers": [], "expected_claims": [], "tags": ["retrieval", "hybrid"]}
+{"id": "q003", "question": "How effective are reranking models at improving end-task quality compared to retrieval-only baselines?", "expected_papers": [], "expected_claims": [], "tags": ["reranking"]}
+{"id": "q004", "question": "What approaches have been proposed for handling long-context RAG where retrieved passages exceed the LLM context window?", "expected_papers": [], "expected_claims": [], "tags": ["long-context"]}
+{"id": "q005", "question": "How do RAG systems handle and mitigate hallucinations compared to non-retrieval baselines?", "expected_papers": [], "expected_claims": [], "tags": ["hallucination", "faithfulness"]}

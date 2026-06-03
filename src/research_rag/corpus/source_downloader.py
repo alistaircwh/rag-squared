@@ -1,35 +1,24 @@
-"""Fetch arXiv papers matching the corpus criteria.
+"""Download arXiv paper sources (LaTeX e-print preferred, PDF fallback).
 
-Source: the Kaggle arXiv metadata dump (JSONL of raw records). We stream it
-rather than hitting the live arXiv API — the dump is one file, reproducible,
-and avoids polite-use rate limits across long ingestion runs.
-
-Pipeline (each step is a separate script under scripts/):
-    1. `populate_papers.py`: stream Kaggle dump → `filters.matches` →
-       upsert survivors into the `papers` table.
-    2. `classify_corpus.py`: read `papers` → LLM classify → write labels
-       into the `relevance` table.
-    3. `fetch_eprints.py`: read `papers ⨝ relevance` → download LaTeX
-       source tarballs (preferred — gives section structure + citation
-       keys + clean math).
-    4. `fetch_pdfs.py`: same papers, but PDFs — used as a fallback for
-       the small fraction of papers that have no e-print source.
+Used by `fetch_sources.py` after `papers ⨝ relevance` is populated. For each
+relevant paper, tries the e-print endpoint first (better for downstream parsing —
+explicit `\\section{}`, structured `\\cite{}`, clean math, no broken hyphens),
+falling back to PDF only when the e-print endpoint returns application/pdf
+(PDF-only submissions).
 
 Downloads go through export.arxiv.org (the bulk-data subdomain) and follow
 the published polite-use schedule: bursts of 4 requests per second with a
 1-second sleep between bursts.
+
+For streaming the offline Kaggle metadata dump, see `metadata_dump`.
 """
 
 from __future__ import annotations
 
 import asyncio
-import gzip
-import json
-from collections.abc import Awaitable, Callable, Iterable, Sequence
-from datetime import date
-from email.utils import parsedate_to_datetime
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -41,68 +30,6 @@ BURST_SIZE = 4
 BURST_SLEEP_SEC = 1.0
 PDF_MAGIC = b"%PDF"
 GZIP_MAGIC = b"\x1f\x8b"
-
-
-def stream_dump(dump_path: Path) -> Iterable[dict[str, Any]]:
-    """Yield raw dict rows from the Kaggle arXiv metadata JSONL dump.
-
-    Despite the .json extension, the file is JSONL (one JSON object per line).
-    Streamed line-by-line so the full ~5GB never sits in memory. Gzipped
-    variants (.json.gz) are handled transparently. A malformed line aborts
-    iteration with a ValueError naming the line number — silent skipping
-    would hide a corrupted download as a "successful" partial ingestion.
-    """
-    opener = gzip.open if dump_path.suffix == ".gz" else open
-    with opener(dump_path, mode="rt", encoding="utf-8") as f:
-        for line_num, line in enumerate(f, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                yield json.loads(line)
-            except json.JSONDecodeError as e:
-                raise ValueError(
-                    f"Malformed JSON at line {line_num} of {dump_path}: "
-                    f"{line[:120]!r}"
-                ) from e
-
-
-def _normalize(text: str) -> str:
-    """Collapse arXiv's soft line-wrap whitespace in titles and abstracts."""
-    return " ".join(text.split())
-
-
-def _format_author(parsed: list[str]) -> str:
-    """`authors_parsed` rows are [last, first, suffix]; render as 'First Last [Suffix]'."""
-    last, first, *rest = parsed
-    suffix = rest[0] if rest and rest[0] else ""
-    name = f"{first} {last}".strip()
-    return f"{name} {suffix}".strip() if suffix else name
-
-
-def to_paper(row: dict[str, Any]) -> Paper:
-    """Build a Paper from a Kaggle dump row (post-filter).
-
-    Assumes `filters.matches` has already validated row shape (categories,
-    title, abstract, update_date present). Derives fields the dump doesn't
-    carry directly: pdf_url from `id`, primary_category from `categories[0]`,
-    published from the first entry of `versions` (original submission date).
-    """
-    arxiv_id = row["id"]
-    categories = row["categories"].split()
-    comments = row["comments"]
-    return Paper(
-        arxiv_id=arxiv_id,
-        title=_normalize(row["title"]),
-        authors=[_format_author(a) for a in row["authors_parsed"]],
-        abstract=_normalize(row["abstract"]),
-        categories=categories,
-        published=parsedate_to_datetime(row["versions"][0]["created"]).date(),
-        updated=date.fromisoformat(row["update_date"]),
-        pdf_url=f"https://arxiv.org/pdf/{arxiv_id}.pdf",
-        primary_category=categories[0],
-        comments=_normalize(comments) if comments else None,
-    )
 
 
 _RETRY = retry(
@@ -228,27 +155,50 @@ async def _download_batched(
     return downloaded, skipped, failures
 
 
-async def download_pdfs(
+class FetchSourcesResult(NamedTuple):
+    eprints_downloaded: int
+    eprints_skipped: int
+    pdfs_downloaded: int
+    pdfs_skipped: int
+    failures: list[tuple[str, str]]
+
+
+async def download_sources(
     papers: Sequence[Paper],
-    out_dir: Path,
+    eprint_dir: Path,
+    pdf_dir: Path,
     burst_size: int = BURST_SIZE,
     burst_sleep: float = BURST_SLEEP_SEC,
     progress_every: int = 100,
-) -> tuple[int, int, list[tuple[str, str]]]:
-    """Bulk PDF download via the polite-use burst schedule."""
-    return await _download_batched(
-        papers, out_dir, download_pdf, burst_size, burst_sleep, progress_every
+) -> FetchSourcesResult:
+    """Download a source document per paper: LaTeX e-print preferred, PDF on fallback.
+
+    Two passes, each independently respecting the polite-use burst schedule:
+      1. Try `download_eprint` for every paper. Most succeed; the rest are
+         usually PDF-only submissions (the e-print endpoint returns
+         application/pdf, which is rejected by `download_eprint`).
+      2. For the pass-1 failures only, try `download_pdf`.
+
+    A paper appears in `failures` only if both passes failed.
+    """
+    eprints_downloaded, eprints_skipped, eprint_failures = await _download_batched(
+        papers, eprint_dir, download_eprint, burst_size, burst_sleep, progress_every
     )
+    if not eprint_failures:
+        return FetchSourcesResult(
+            eprints_downloaded, eprints_skipped, 0, 0, []
+        )
 
-
-async def download_eprints(
-    papers: Sequence[Paper],
-    out_dir: Path,
-    burst_size: int = BURST_SIZE,
-    burst_sleep: float = BURST_SLEEP_SEC,
-    progress_every: int = 100,
-) -> tuple[int, int, list[tuple[str, str]]]:
-    """Bulk e-print (LaTeX source) download via the polite-use burst schedule."""
-    return await _download_batched(
-        papers, out_dir, download_eprint, burst_size, burst_sleep, progress_every
+    failed_ids = {arxiv_id for arxiv_id, _ in eprint_failures}
+    fallback_papers = [p for p in papers if p.arxiv_id in failed_ids]
+    print(
+        f"e-print pass: {len(fallback_papers)} failed; "
+        f"falling back to PDF for those",
+        flush=True,
+    )
+    pdfs_downloaded, pdfs_skipped, pdf_failures = await _download_batched(
+        fallback_papers, pdf_dir, download_pdf, burst_size, burst_sleep, progress_every
+    )
+    return FetchSourcesResult(
+        eprints_downloaded, eprints_skipped, pdfs_downloaded, pdfs_skipped, pdf_failures
     )

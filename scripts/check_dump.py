@@ -26,7 +26,7 @@ import sys
 from itertools import islice
 from pathlib import Path
 
-from research_rag.corpus.arxiv_fetcher import stream_dump, to_paper
+from research_rag.corpus.metadata_dump import stream_dump, to_paper
 from research_rag.corpus.filters import matches
 
 DEFAULT_PATH = Path("data/raw/metadata/arxiv-metadata-oai-snapshot.json")

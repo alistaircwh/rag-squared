@@ -13,7 +13,7 @@ Run via:  uv run python scripts/populate_papers.py
 from __future__ import annotations
 
 from research_rag.config import settings
-from research_rag.corpus.arxiv_fetcher import stream_dump, to_paper
+from research_rag.corpus.metadata_dump import stream_dump, to_paper
 from research_rag.corpus.filters import matches
 from research_rag.indexing.metadata_store import MetadataStore
 
