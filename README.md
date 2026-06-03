@@ -3,9 +3,9 @@
 > **Status: under active development — not complete.**
 > The corpus pipeline (metadata ingest → filter → LLM relevance classification → source download → LaTeX/GROBID parsing) is implemented. Chunking, indexing, retrieval, the agent loop, synthesis, and evaluation are scaffolded with interfaces and docstrings but are not yet wired up. There is no end-to-end `ask` path yet. Treat this README as a description of the intended system, with a clearly-marked progress section below.
 
-An agentic research-synthesis system over a corpus of ~2,500 retrieval-augmented generation (RAG) papers from arXiv. Given a research question, it will return a structured synthesis where every claim is grounded in retrieved evidence and tagged with a calibrated confidence label (`strong` / `moderate` / `mixed`).
+An agentic research-synthesis system over a corpus of ~5,300 retrieval-augmented generation (RAG) papers from arXiv (the `primary` + `applied` slice of ~6,100 LLM-classified filter survivors). Given a research question, it will return a structured synthesis where every claim is grounded in retrieved evidence and tagged with a calibrated confidence label (`strong` / `moderate` / `mixed`).
 
-The project is built on the Anthropic Python SDK directly (no LangChain / LlamaIndex orchestration). It is designed as a portfolio piece around two hard problems:
+The project is built on the Anthropic Python SDK directly (no LangChain / LlamaIndex orchestration) and centers on two hard problems:
 
 1. **Citation faithfulness** — every claim in the output must be supported by the cited passages, verified post-hoc by an entailment-style check.
 2. **Calibrated uncertainty** — confidence labels must track the empirical accuracy of the underlying claims (measured via reliability diagrams and expected calibration error).
@@ -39,9 +39,9 @@ question
 
 - **Language / runtime**: Python 3.11+, `uv` for env + deps
 - **LLM**: Anthropic Claude (via `anthropic` SDK) with prompt caching, structured tool use, and the Batches API for bulk classification
-- **Embeddings**: Voyage AI (`voyage-3` or `voyage-3-large`) *(planned)*
-- **Vector index**: FAISS (dense) + `rank_bm25` (sparse), fused via reciprocal-rank fusion *(planned)*
-- **Metadata store**: SQLite (papers, relevance labels, references, chunks)
+- **Embeddings**: Voyage AI (`voyage-3-large`) *(planned)*
+- **Vector index**: FAISS (dense) + BM25 (sparse), fused via reciprocal-rank fusion *(planned)*
+- **Metadata store**: SQLite (papers, relevance labels, references; chunks once indexing lands)
 - **Source parsing**: pandoc on LaTeX e-prints (preferred — clean section/citation structure); GROBID on PDFs as fallback
 - **Validation**: Pydantic v2
 
